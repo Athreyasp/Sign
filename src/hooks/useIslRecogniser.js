@@ -404,6 +404,19 @@ export default function useIslRecogniser({ enabled, active, keepOnPause, resetKe
   return out;
 }
 
+/** Duration of a video, also for files (e.g. recorded WebM) whose header does not state it. */
+export async function knownDuration(video) {
+  if (Number.isFinite(video.duration) && video.duration > 0) return video.duration;
+  await new Promise((resolve) => {
+    const done = () => { video.removeEventListener('durationchange', onChange); resolve(); };
+    const onChange = () => { if (Number.isFinite(video.duration)) { video.currentTime = 0; done(); } };
+    video.addEventListener('durationchange', onChange);
+    video.currentTime = 1e7;
+    setTimeout(done, 3000);
+  });
+  return Number.isFinite(video.duration) ? video.duration : 0;
+}
+
 export const seekTo = (video, t) => new Promise((resolve) => {
   if (Math.abs(video.currentTime - t) < 1e-3) return resolve();
   const done = () => { video.removeEventListener('seeked', done); resolve(); };
@@ -448,7 +461,8 @@ export async function analyseVideo(video, { threshold = 0.5, onProgress, isCance
   if (!video.videoWidth || !video.videoHeight) {
     throw new Error('This browser cannot decode this video (unsupported format). Try an MP4 (H.264) or WebM file.');
   }
-  const dur = video.duration;
+  const dur = await knownDuration(video);
+  if (!dur) throw new Error('Could not read the length of this video.');
   const FPS = await estimateFps(video);
   video.playbackRate = 1;
   const STEP = 3;

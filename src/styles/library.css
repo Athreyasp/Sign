@@ -72,7 +72,7 @@
 
 .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); margin: 0; }
 .facts div { padding: 10px var(--s4); border-radius: var(--r-sm); background: var(--well); min-width: 0; }
-.facts dt { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+.facts dt { font-size: var(--t-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
 .facts dd { margin: 0; font-size: var(--t-sm); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .facts dd.is-pending { color: var(--muted); font-weight: 400; }
 

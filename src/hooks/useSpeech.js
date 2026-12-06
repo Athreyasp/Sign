@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /* Browser text-to-speech. Prefers an Indian English voice when the device has one. */
-const rank = (v) => (v.lang === 'en-IN' ? 0 : v.lang.startsWith('hi') ? 1 : v.lang.startsWith('en') ? 2 : 3);
+const isIndian = (v) => /^(en-IN|hi|ta|te|kn|ml|mr|bn|gu|pa)/i.test(v.lang);
+/** Only two voices are offered: one Indian-English and one Hindi when the device has them, otherwise two Indian voices. */
+function pickVoices(all) {
+  const ind = all.filter(isIndian);
+  const en = ind.find((v) => v.lang === 'en-IN');
+  const hi = ind.find((v) => v.lang.toLowerCase().startsWith('hi'));
+  const chosen = [en, hi].filter(Boolean);
+  for (const v of ind) if (chosen.length < 2 && !chosen.includes(v)) chosen.push(v);
+  return chosen.length ? chosen : all.slice(0, 2);
+}
 
 export default function useSpeech() {
   const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
@@ -13,9 +22,9 @@ export default function useSpeech() {
   useEffect(() => {
     if (!synth) return;
     const load = () => {
-      const list = [...synth.getVoices()].sort((a, b) => rank(a) - rank(b));
+      const list = pickVoices([...synth.getVoices()]);
       setVoices(list);
-      setVoiceURI((cur) => cur || list[0]?.voiceURI || '');
+      setVoiceURI((cur) => (list.some((v) => v.voiceURI === cur) ? cur : list[0]?.voiceURI || ''));
     };
     load();
     synth.addEventListener?.('voiceschanged', load);

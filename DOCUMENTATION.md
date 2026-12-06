@@ -159,13 +159,14 @@ This reads the **whole** video, not in real time:
 4. Group consecutive windows that agree into **segments** (each with start time and confidence). Segments above your confidence setting go to the sentence and the "Found in video" timeline.
 5. Also compute an **overall best guess** (average of all windows). If no segment is confident enough, this is shown and labelled "best guess".
 
-Videos the browser cannot decode (some phone HEVC files) show a clear message. Convert to H.264 MP4.
+If the browser cannot decode the file (many browsers lack H.264/HEVC support), it is converted to WebM on the device with ffmpeg (WebAssembly, `src/lib/transcode.js`, loaded only when needed) and then analysed normally.
 
 ### 6.3 Alphabets
 Different method, because there is no ISL letter dataset:
-- **k-nearest-neighbour** matching (k = 5) on the **shape of the hand** (126 numbers, as in §3), independent of where the hand is.
+- **Nearest-letter** matching on the **shape of the hand** (126 numbers, as in §3), independent of where the hand is.
 - Two sources of reference shapes: **starter ASL shapes** read from an alphabet chart photo (`src/data/aslSeed.json`, made by `ml/seed_asl.py`), expanded with small rotations and mirrored copies for left hands; and **letters you record** in the Teach panel (about 40 frames per take, kept in the browser). A letter you record replaces its starter shape.
-- Confidence = share of the nearest neighbours that agree × how close the nearest match is. A hand more than about 2.4 units from any letter counts as "not a letter".
+- Confidence = how much closer the best letter is than the others (softmax over the distance to each letter) × how close the hand is to that letter. A hand far from every letter counts as "not a letter".
+- Letters use the **hand model only** (no body model) on a downscaled frame, so a 5-second upload is read in about 10 seconds.
 - The same hold-steady rule decides when a letter is accepted. Uploaded videos are read frame by frame and runs of the same letter become letters.
 
 ---
@@ -183,7 +184,7 @@ Different method, because there is no ISL letter dataset:
 | Time handling (live) | Time-based window with linear interpolation |
 | Stable output | Softmax, exponential smoothing, confidence + hold-steady rule |
 | Upload analysis | Frame-by-frame reading, segment grouping, whole-video average |
-| Alphabets | k-nearest-neighbour on hand shape, with ASL starter shapes + user recordings |
+| Alphabets | Nearest-letter matching on hand shape, with ASL starter shapes + user recordings |
 | Speech | Browser text-to-speech (Web Speech API) |
 
 ---

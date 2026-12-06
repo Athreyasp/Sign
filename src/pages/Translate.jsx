@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { canDecode, toWebm } from '../lib/transcode.js';
 import Icon from '../components/Icon.jsx';
 import useIslRecogniser, { analyseVideo } from '../hooks/useIslRecogniser.js';
 import { analyseAlphabet, LETTERS, useAlphabetRecogniser } from '../hooks/useAlphabet.js';
@@ -7,7 +8,7 @@ import { MODE_LABEL, spokenLine } from '../data/signs.js';
 const fmtTime = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 export default function Translate({ app }) {
-  const { source, mode, settings, history, setHistory, sentence, setSentence, target, setTarget, speech, alphabet } = app;
+  const { source, mode, settings: baseSettings, history, setHistory, sentence, setSentence, target, setTarget, speech, alphabet } = app;
   const [camLive, setCamLive] = useState(false);
   const [filePlaying, setFilePlaying] = useState(false);
   const [fileKey, setFileKey] = useState(0);
@@ -19,6 +20,10 @@ export default function Translate({ app }) {
   const [analysis, setAnalysis] = useState(null); // upload analysis: { running, pct, segments, overall }
   const runId = useRef(0);
   const isAlpha = mode === 'alphabet';
+  // a single hand shape is easier to judge than a sentence, so letters accept sooner
+  const settings = useMemo(() => (isAlpha
+    ? { ...baseSettings, threshold: Math.min(baseSettings.threshold, 0.4), holdSec: Math.min(baseSettings.holdSec, 0.6) }
+    : baseSettings), [isAlpha, baseSettings]);
 
   // Analyse the whole uploaded video as soon as it is ready
   const analyse = useCallback(async (video) => {
@@ -40,7 +45,7 @@ export default function Translate({ app }) {
       });
       setTimeline(res.segments.map((sg, i) => ({ id: at + i, label: sg.label, at: sg.start })));
       const best = res.segments.length ? res.segments.map((x) => x.label) : (res.overall[0] ? [res.overall[0].label] : []);
-      if (autoSpeak && best.length) speech.speak(isAlpha ? best.join(' ') : best.length === 1 ? spokenLine(best[0]) : best.join('. '));
+      if (autoSpeak && best.length) speech.speak(best.length === 1 ? spokenLine(best[0]) : isAlpha ? `${best.join(', ')}.` : best.join('. '));
     } catch (err) {
       if (runId.current === id) setAnalysis({ running: false, pct: 0, segments: [], overall: [], error: err?.message || 'Could not analyse this video.' });
     }
@@ -58,8 +63,8 @@ export default function Translate({ app }) {
   const onCommit = useCallback((label, conf) => {
     setHistory((h) => [...h.slice(-20), { id: Date.now() + Math.random(), label, conf, at: Date.now() }]);
     setSentence((s) => [...s, label]);
-    if (autoSpeak) speech.speak(isAlpha ? label : spokenLine(label));
-  }, [isAlpha, autoSpeak, speech, setHistory, setSentence]);
+    if (autoSpeak) speech.speak(spokenLine(label));
+  }, [autoSpeak, speech, setHistory, setSentence]);
 
   const live = camLive;
   const phraseRec = useIslRecogniser({
@@ -191,6 +196,7 @@ function Viewer({ source, camLive, setCamLive, camRef, canvasRef, fileRef, setFi
   const [fileUrl, setFileUrl] = useState('');
   const [over, setOver] = useState(false);
   const [fps, setFps] = useState(0);
+  const [converting, setConverting] = useState('');
 
   const stop = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -241,7 +247,16 @@ function Viewer({ source, camLive, setCamLive, camRef, canvasRef, fileRef, setFi
     setTimeline([]);
     setFilePlaying(false);
     onNewFile?.();
-    setFileUrl(URL.createObjectURL(file));
+    setError('');
+    (async () => {
+      let use = file;
+      if (!(await canDecode(file))) {
+        try { setConverting('Checking video…'); use = await toWebm(file, setConverting); }
+        catch (e) { setConverting(''); setError(e?.message || 'This video could not be read. Try an MP4 (H.264) or WebM file.'); return; }
+        setConverting('');
+      }
+      setFileUrl(URL.createObjectURL(use));
+    })();
   };
 
   const isCam = source === 'camera';
@@ -282,8 +297,9 @@ function Viewer({ source, camLive, setCamLive, camRef, canvasRef, fileRef, setFi
           >
             <div className="drop__icon" aria-hidden="true"><Icon name="upload" /></div>
             <span className="idle__title idle__title--sm">Drop a signing video here</span>
-            <span className="idle__sub">MP4, MOV or WebM. It never leaves your device.</span>
-            <span className="btn btn--ghost">Choose a file</span>
+            <span className="idle__sub" role="status">{converting || 'MP4, MOV or WebM. It never leaves your device.'}</span>
+            {error && <span className="idle__err" role="alert">{error}</span>}
+            <span className="btn btn--ghost" aria-disabled={!!converting}>{converting ? 'Please wait…' : 'Choose a file'}</span>
             <input type="file" accept="video/*,.mp4,.mov,.webm,.avi,.mkv" className="sr-only" onChange={(e) => { loadFile(e.target.files[0]); e.target.value = ''; }} />
           </label>
         )}
@@ -366,7 +382,7 @@ function ResultCard({ mode, rec, history, settings, target, setTarget }) {
 
       <div className="result">
         <div className="wheel" aria-live="polite" aria-atomic="true">
-          {recent.length === 0 && <span className="wheel__item wheel__item--now wheel__item--pending">Waiting…</span>}
+          {recent.length === 0 && <span className="wheel__item wheel__item--now wheel__item--pending">{rec.label && rec.conf > 0.05 ? rec.label : 'Waiting…'}</span>}
           {recent.map((h, i) => (
             <span key={h.id} className={`wheel__item wheel__item--${roles[i]}`} aria-hidden={roles[i] !== 'now'}>{h.label}</span>
           ))}

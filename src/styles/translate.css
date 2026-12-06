@@ -4,7 +4,7 @@
    right    detected sign (1.618) over voice (1)                     */
 .stage { min-height: 0; display: grid; gap: var(--s4);
   grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(168px, 1fr);
   grid-template-areas: "viewer result" "sentence voice"; }
 .viewer { grid-area: viewer; }
 .card--result { grid-area: result; }
@@ -148,7 +148,7 @@
 .rate { display: flex; align-items: center; gap: var(--s3); flex: 1; min-width: 144px; font-size: var(--t-sm); color: var(--ink-2); }
 
 /* Sentence */
-.card--sentence { min-height: 0; display: flex; flex-direction: column; gap: var(--s4); }
+.card--sentence { min-height: 168px; display: flex; flex-direction: column; gap: var(--s4); }
 .card--sentence .eyebrow .count { font-size: var(--t-xs); letter-spacing: 0; text-transform: none; font-weight: 500; }
 .sentence__body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); gap: var(--s4); }
 /* live caption — large, readable, the last sign highlighted */
@@ -192,7 +192,7 @@
   .alts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .alts li:nth-child(3) { display: none; }
   .hud--bl .track:nth-child(3) { display: none; }
-  .idle__sub { display: none; }
+  .idle__sub:not([role="status"]) { display: none; }
 }
 
 /* ---------- Teach letters (Alphabets mode) ---------- */
@@ -209,7 +209,7 @@
 @media (max-width: 560px) { .letters { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 
 /* ---------- Dashboard header ---------- */
-.dash { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--s4); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding-bottom: 2px; }
+.dash { min-height: 0; display: grid; grid-template-rows: auto minmax(540px, 1fr); gap: var(--s4); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding-bottom: 2px; }
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); }
 .stat { position: relative; overflow: hidden; display: grid; grid-template-columns: 1fr; gap: 1px; padding: var(--s4) var(--s5);
   border-radius: var(--r-md); background: var(--glass); border: 1px solid rgba(255,255,255,.85); box-shadow: var(--shadow);
@@ -245,3 +245,20 @@
 .teach__seed { align-self: flex-start; }
 .teach__seed small { color: var(--muted); }
 .letters button i.seed { background: var(--lilac); }
+
+/* ---------- Translate flows as a normal page: nothing is clipped or scrolls inside itself ---------- */
+body:has(.app--flow) { overflow-x: hidden; overflow-y: auto; }
+.app--flow { height: auto; min-height: 100dvh; grid-template-rows: auto auto; align-content: start; padding-bottom: var(--s5); }
+.app--flow .topbar { position: static; top: 0; z-index: 20; padding-block: var(--s3); }
+.app--flow .page { min-height: 0; }
+.app--flow .dash, .app--flow .dash--teach { overflow: visible; grid-template-rows: auto auto auto; }
+.app--flow .stage { grid-template-rows: auto auto; }
+.app--flow .card--sentence, .app--flow .card--voice { min-height: 200px; }
+.app--flow .recent ol { max-height: 150px; overflow-y: auto; }
+.app--flow .alts { display: grid; }
+.app--flow .voice__opts { display: flex; }
+.app--flow .caption { min-height: 89px; max-height: 220px; }
+@media (min-width: 981px) {
+.app--flow .topbar { position: sticky; top: 0; z-index: 20; padding-block: var(--s3); background: rgba(248,245,255,.82); backdrop-filter: blur(16px) saturate(160%); -webkit-backdrop-filter: blur(16px) saturate(160%);
+  margin: calc(var(--s3) * -1) calc(var(--s4) * -1) 0; padding-inline: var(--s4); border-bottom: 1px solid var(--line); }
+}

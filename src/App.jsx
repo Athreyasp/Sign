@@ -61,7 +61,7 @@ export default function App() {
   return (
     <>
       <Ambient />
-      <div className="app is-ready">
+      <div className={`app is-ready${page === 'translate' ? ' app--flow' : ''}`}>
         <header className="topbar">
           <Brand />
           <nav className="dock" aria-label="Main">
