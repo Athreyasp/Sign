@@ -12,6 +12,8 @@ p.add_argument('--final', action='store_true')
 p.add_argument('--hidden', type=int, default=160)
 p.add_argument('--aug', action='store_true')
 p.add_argument('--tag', default='')
+p.add_argument('--warp', action='store_true')
+p.add_argument('--drop', type=float, default=0.3)
 a = p.parse_args()
 torch.set_num_threads(5); torch.manual_seed(0); np.random.seed(0)
 HERE = os.path.dirname(os.path.abspath(__file__)); F = 159; SEQ = a.seq; MINF = 8
@@ -33,7 +35,14 @@ print(len(labels), 'sentences,', len(train), 'train clips,', len(test), 'test cl
 
 def window(x, rng, train_mode):
     n = len(x)
-    if n < SEQ:  # same resampling as the browser for short buffers
+    if train_mode and a.warp and n >= 12:
+        sp = rng.uniform(0.7, 1.4)                      # signing speed varies between people
+        span = (SEQ - 1) * sp + 1
+        if span >= n: idx = np.linspace(0, n - 1, SEQ)
+        else:
+            s0 = rng.uniform(0, n - span); idx = s0 + np.arange(SEQ) * sp
+        w = x[np.clip(np.round(idx).astype(int), 0, n - 1)]
+    elif n < SEQ:  # same resampling as the browser for short buffers
         idx = [int(t * (n - 1) / (SEQ - 1)) for t in range(SEQ)]
         w = x[idx]
     else:
@@ -93,9 +102,9 @@ def sample(batch, rng, data, train_mode=True):
 class Net(nn.Module):
     def __init__(s, n):
         super().__init__()
-        s.inp = nn.Sequential(nn.Linear(2 * F, a.hidden), nn.LayerNorm(a.hidden), nn.GELU(), nn.Dropout(0.3))
-        s.gru = nn.GRU(a.hidden, a.hidden, num_layers=2, batch_first=True, dropout=0.3, bidirectional=False)
-        s.out = nn.Sequential(nn.Dropout(0.3), nn.Linear(a.hidden * 2, n))
+        s.inp = nn.Sequential(nn.Linear(2 * F, a.hidden), nn.LayerNorm(a.hidden), nn.GELU(), nn.Dropout(a.drop))
+        s.gru = nn.GRU(a.hidden, a.hidden, num_layers=2, batch_first=True, dropout=a.drop, bidirectional=False)
+        s.out = nn.Sequential(nn.Dropout(a.drop), nn.Linear(a.hidden * 2, n))
     def forward(s, sequence):
         h, _ = s.gru(s.inp(sequence))
         return s.out(torch.cat([h[:, -1], h.mean(1)], 1))
@@ -124,6 +133,16 @@ for ep in range(a.epochs):
         opt.zero_grad(); loss.backward(); nn.utils.clip_grad_norm_(net.parameters(), 1.0); opt.step(); sched.step(); tot += loss.item()
     if (ep + 1) % 5 == 0 or ep == a.epochs - 1:
         w, c = evaluate(); print(f'epoch {ep+1} loss {tot/steps:.3f} held-out window acc {w:.3f} clip acc {c:.3f}', flush=True)
+
+if not a.final:
+    net.eval(); r = np.random.default_rng(5); rows = []
+    with torch.no_grad():
+        for x, l in test:
+            ws = [window(x, r, True) for _ in range(40)]
+            pr = torch.softmax(net(torch.tensor(np.array(ws))), 1).mean(0)
+            rows.append({'true': l, 'pred': names[int(pr.argmax())], 'p': float(pr.max())})
+    json.dump(rows, open(os.path.join(HERE, 'heldout_predictions.json'), 'w'), indent=1)
+    print('saved heldout predictions', len(rows))
 
 if a.final:
     net.eval(); out = os.path.join(HERE, '..', 'public', 'models')

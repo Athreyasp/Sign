@@ -1,0 +1,182 @@
+[
+ {
+  "true": "he is going into the room",
+  "pred": "i am sitting in the class",
+  "p": 0.08529756963253021
+ },
+ {
+  "true": "this place is beautiful",
+  "pred": "i am in dilemma what to do",
+  "p": 0.14951559901237488
+ },
+ {
+  "true": "are you hiding something",
+  "pred": "are you hiding something",
+  "p": 0.16548314690589905
+ },
+ {
+  "true": "bring water for me",
+  "pred": "bring water for me",
+  "p": 0.7219491600990295
+ },
+ {
+  "true": "can you repeat that please",
+  "pred": "bring water for me",
+  "p": 0.5172510147094727
+ },
+ {
+  "true": "congratulations",
+  "pred": "congratulations",
+  "p": 0.6507551074028015
+ },
+ {
+  "true": "could you please talk slower",
+  "pred": "can you repeat that please",
+  "p": 0.21792776882648468
+ },
+ {
+  "true": "do not worry",
+  "pred": "i really appreciate it",
+  "p": 0.23736169934272766
+ },
+ {
+  "true": "help me",
+  "pred": "help me",
+  "p": 0.6533576846122742
+ },
+ {
+  "true": "hi how are you",
+  "pred": "hi how are you",
+  "p": 0.2811216711997986
+ },
+ {
+  "true": "how can i help you",
+  "pred": "i can not help you there",
+  "p": 0.6160402297973633
+ },
+ {
+  "true": "how old are you",
+  "pred": "that is so kind of you",
+  "p": 0.28614088892936707
+ },
+ {
+  "true": "i am (age)",
+  "pred": "i am crying",
+  "p": 0.39902716875076294
+ },
+ {
+  "true": "i am crying",
+  "pred": "i am hungry",
+  "p": 0.30996155738830566
+ },
+ {
+  "true": "i am hungry",
+  "pred": "i am (age)",
+  "p": 0.18974569439888
+ },
+ {
+  "true": "i am not really sure",
+  "pred": "i am afraid of that",
+  "p": 0.1341346949338913
+ },
+ {
+  "true": "i am really grateful",
+  "pred": "nice to meet you",
+  "p": 0.24299654364585876
+ },
+ {
+  "true": "i can not help you there",
+  "pred": "where are you from",
+  "p": 0.15019801259040833
+ },
+ {
+  "true": "i like you i love you",
+  "pred": "i like you i love you",
+  "p": 0.8292528390884399
+ },
+ {
+  "true": "i really appreciate it",
+  "pred": "i am crying",
+  "p": 0.09366551786661148
+ },
+ {
+  "true": "it was nice chatting with you",
+  "pred": "it was nice chatting with you",
+  "p": 0.24754741787910461
+ },
+ {
+  "true": "my name is xxxxxxxx",
+  "pred": "my name is xxxxxxxx",
+  "p": 0.898605227470398
+ },
+ {
+  "true": "nice to meet you",
+  "pred": "nice to meet you",
+  "p": 0.7360957860946655
+ },
+ {
+  "true": "shall we go outside",
+  "pred": "he would be coming today",
+  "p": 0.09839789569377899
+ },
+ {
+  "true": "thank you so much",
+  "pred": "thank you so much",
+  "p": 0.20612923800945282
+ },
+ {
+  "true": "that is so kind of you",
+  "pred": "that is so kind of you",
+  "p": 0.2902217209339142
+ },
+ {
+  "true": "we are all with you",
+  "pred": "we are all with you",
+  "p": 0.30024951696395874
+ },
+ {
+  "true": "what are you doing",
+  "pred": "what are you doing",
+  "p": 0.15346062183380127
+ },
+ {
+  "true": "what did you tell him",
+  "pred": "you can do it",
+  "p": 0.335649311542511
+ },
+ {
+  "true": "what do you do",
+  "pred": "what are you doing",
+  "p": 0.4949934482574463
+ },
+ {
+  "true": "what do you think",
+  "pred": "what do you think",
+  "p": 0.13934120535850525
+ },
+ {
+  "true": "what have you planned for your career",
+  "pred": "are you free today",
+  "p": 0.06880070269107819
+ },
+ {
+  "true": "what is your phone number",
+  "pred": "what are you doing",
+  "p": 0.06948597729206085
+ },
+ {
+  "true": "what you want",
+  "pred": "congratulations",
+  "p": 0.13719840347766876
+ },
+ {
+  "true": "where are you from",
+  "pred": "where are you from",
+  "p": 0.1847199946641922
+ },
+ {
+  "true": "who are you",
+  "pred": "who are you",
+  "p": 0.28479158878326416
+ }
+]

@@ -138,6 +138,8 @@ function softmax(logits) {
 // second, so the live window is built by TIME: the last WIN_SEC seconds, re-sampled to SEQ_LEN frames
 // by interpolating between the frames that were actually processed.
 const TARGET_FPS = 25;
+/** Frames per second the hand/body models are actually keeping up with (shown next to the camera rate). */
+export const liveStats = { fps: 0 };
 const WIN_SEC = SEQ_LEN / TARGET_FPS;
 const MIN_SPAN_MS = 1000;
 function timeWindow(entries) {
@@ -279,7 +281,7 @@ export default function useIslRecogniser({ enabled, active, keepOnPause, resetKe
       return;
     }
 
-    let raf = 0;
+    let raf = 0, poseTick = 0, lastPose = null, frames = 0, fpsAt = performance.now();
     let lastVideoTime = -1;
     let lastInferAt = 0;
     let inferring = false;
@@ -309,9 +311,13 @@ export default function useIslRecogniser({ enabled, active, keepOnPause, resetKe
         lastVideoTime = video.currentTime;
         const ts = nextTs();
 
+        // hands change fast, the body slowly: track hands on every frame and the body on every 3rd (reused in between)
         const hRes = eng.hand.detectForVideo(video, ts);
-        const pRes = eng.pose.detectForVideo(video, ts);
+        if (poseTick++ % 3 === 0) lastPose = eng.pose.detectForVideo(video, ts);
+        const pRes = lastPose;
         drawLandmarks(canvasRef?.current, video, hRes, pRes);
+        frames++;
+        if (now - fpsAt >= 1000) { liveStats.fps = Math.round((frames * 1000) / (now - fpsAt)); frames = 0; fpsAt = now; }
 
         const feat = extractPoseAndHands(hRes, pRes);
         if (feat) {
@@ -463,7 +469,9 @@ export async function analyseVideo(video, { threshold = 0.5, onProgress, isCance
   }
   const dur = await knownDuration(video);
   if (!dur) throw new Error('Could not read the length of this video.');
-  const FPS = await estimateFps(video);
+  // Read at the model's own rate (25 frames per second of video time), whatever the file's rate (24, 30, 60 fps...),
+  // so the 60-frame window always spans the same 2.4 s it was trained on.
+  const FPS = TARGET_FPS;
   video.playbackRate = 1;
   const STEP = 3;
   const total = Math.max(1, Math.floor(dur * FPS));
@@ -533,6 +541,13 @@ export async function analyseVideo(video, { threshold = 0.5, onProgress, isCance
     .filter((r) => r.label !== IDLE_LABEL)
     .sort((a, b) => b.p - a.p)
     .slice(0, 4);
+
+  // A clip is usually one sentence. If no stretch is confident but one sentence clearly leads on average
+  // (well ahead of the runner-up), report it instead of nothing; it is marked as a best match.
+  if (!found.length && overall.length) {
+    const [a, b2] = overall;
+    if (a.p >= 0.2 && a.p >= 2.5 * (b2?.p || 0)) found.push({ label: a.label, start: 0, end: dur, conf: a.p, weak: true });
+  }
 
   return { segments: found, overall, duration: dur, windows: preds.length };
 }

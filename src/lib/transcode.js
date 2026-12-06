@@ -33,14 +33,14 @@ async function getFfmpeg() {
   return ffmpegP;
 }
 
-/** Convert any video the browser cannot play into a small WebM (25 fps, at most 480 px high). */
+/** Convert any video the browser cannot play into a small WebM (30 fps, at most 480 px high). */
 export async function toWebm(file, onStatus) {
   onStatus?.('Preparing converter…');
   const ff = await getFfmpeg();
   const buf = new Uint8Array(await file.arrayBuffer());
   await ff.writeFile('in.bin', buf);
   onStatus?.('Converting video for this browser…');
-  const code = await ff.exec(['-i', 'in.bin', '-an', '-vf', 'scale=-2:min(ih\\,480)', '-r', '25', '-c:v', 'libvpx', '-b:v', '1500k', '-deadline', 'realtime', '-cpu-used', '8', 'out.webm']);
+  const code = await ff.exec(['-i', 'in.bin', '-an', '-vf', 'scale=-2:min(ih\\,480)', '-r', '30', '-c:v', 'libvpx', '-b:v', '1500k', '-deadline', 'realtime', '-cpu-used', '8', 'out.webm']);
   if (code !== 0) throw new Error('This video could not be converted (code ' + code + '). Try an MP4 (H.264) or WebM file.');
   const data = await ff.readFile('out.webm');
   await ff.deleteFile('in.bin').catch(() => {}); await ff.deleteFile('out.webm').catch(() => {});

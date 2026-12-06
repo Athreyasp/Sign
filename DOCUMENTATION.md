@@ -128,6 +128,48 @@ Each training example is a **random 60-frame window** from a clip, taken at the 
 ### How accuracy was measured
 For every sentence, the **third clip was held out** and the model trained on the rest (303 train, 36 test clips). For each held-out clip, many random windows were scored. "Per clip" averages the scores of all windows in the clip. The final exported model was then trained on **all** 339 clips.
 
+### Confusion matrix
+`CONFUSION_MATRIX.png` shows what the model predicted for each of the 36 held-out clips (rows = true sentence, columns = predicted, orange box = correct). Rebuild it with `python ml/train.py --epochs 25 --seq 60 --aug` then `python ml/confusion_matrix.py`. **16 of 36 are correct (44.4%)**; with one clip per sentence it is a rough guide, not a precise measurement.
+
+| # | True Sentence | Predicted Sentence | Confidence | Match |
+|---:|---|---|---:|:---:|
+| 1 | he is going into the room | i am sitting in the class | 8.5% | ✗ |
+| 2 | this place is beautiful | i am in dilemma what to do | 15.0% | ✗ |
+| 3 | are you hiding something | are you hiding something | 16.5% | ✓ |
+| 4 | bring water for me | bring water for me | 72.2% | ✓ |
+| 5 | can you repeat that please | bring water for me | 51.7% | ✗ |
+| 6 | congratulations | congratulations | 65.1% | ✓ |
+| 7 | could you please talk slower | can you repeat that please | 21.8% | ✗ |
+| 8 | do not worry | i really appreciate it | 23.7% | ✗ |
+| 9 | help me | help me | 65.3% | ✓ |
+| 10 | hi how are you | hi how are you | 28.1% | ✓ |
+| 11 | how can i help you | i can not help you there | 61.6% | ✗ |
+| 12 | how old are you | that is so kind of you | 28.6% | ✗ |
+| 13 | i am (age) | i am crying | 39.9% | ✗ |
+| 14 | i am crying | i am hungry | 31.0% | ✗ |
+| 15 | i am hungry | i am (age) | 19.0% | ✗ |
+| 16 | i am not really sure | i am afraid of that | 13.4% | ✗ |
+| 17 | i am really grateful | nice to meet you | 24.3% | ✗ |
+| 18 | i can not help you there | where are you from | 15.0% | ✗ |
+| 19 | i like you i love you | i like you i love you | 82.9% | ✓ |
+| 20 | i really appreciate it | i am crying | 9.4% | ✗ |
+| 21 | it was nice chatting with you | it was nice chatting with you | 24.8% | ✓ |
+| 22 | my name is xxxxxxxx | my name is xxxxxxxx | 89.9% | ✓ |
+| 23 | nice to meet you | nice to meet you | 73.6% | ✓ |
+| 24 | shall we go outside | he would be coming today | 9.8% | ✗ |
+| 25 | thank you so much | thank you so much | 20.6% | ✓ |
+| 26 | that is so kind of you | that is so kind of you | 29.0% | ✓ |
+| 27 | we are all with you | we are all with you | 30.0% | ✓ |
+| 28 | what are you doing | what are you doing | 15.3% | ✓ |
+| 29 | what did you tell him | you can do it | 33.6% | ✗ |
+| 30 | what do you do | what are you doing | 49.5% | ✗ |
+| 31 | what do you think | what do you think | 13.9% | ✓ |
+| 32 | what have you planned for your career | are you free today | 6.9% | ✗ |
+| 33 | what is your phone number | what are you doing | 6.9% | ✗ |
+| 34 | what you want | congratulations | 13.7% | ✗ |
+| 35 | where are you from | where are you from | 18.5% | ✓ |
+| 36 | who are you | who are you | 28.5% | ✓ |
+
 ### What helped and what did not
 - **Longer window (30 → 60 frames):** the biggest gain, about 22% → 37% per window. A one-second window sees only a fragment of a sentence that lasts 3–8 seconds.
 - **Augmentation:** did not change the 30-frame result on its own.
@@ -153,11 +195,11 @@ python ml/train.py --epochs 25 --seq 60 --aug --final  # train on all clips, exp
 
 ### 6.2 Uploaded video (phrases)
 This reads the **whole** video, not in real time:
-1. Find the video's real frame rate.
+1. Sample the video at the model's own rate (25 samples per second of video time), whatever the file's frame rate (24, 30, 60 fps).
 2. Step through it frame by frame (seek, detect hands and body, build features). Progress is shown.
 3. Every 3 frames, run the GRU on the latest window (only once the window is well filled).
 4. Group consecutive windows that agree into **segments** (each with start time and confidence). Segments above your confidence setting go to the sentence and the "Found in video" timeline.
-5. Also compute an **overall best guess** (average of all windows). If no segment is confident enough, this is shown and labelled "best guess".
+5. If no stretch is confident but one sentence clearly leads on average (at least 20% and 2.5× the runner-up), it is reported as a **best match (not fully sure)**. Also compute an **overall best guess** (average of all windows). If no segment is confident enough, this is shown and labelled "best guess".
 
 If the browser cannot decode the file (many browsers lack H.264/HEVC support), it is converted to WebM on the device with ffmpeg (WebAssembly, `src/lib/transcode.js`, loaded only when needed) and then analysed normally.
 

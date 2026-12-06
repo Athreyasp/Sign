@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canDecode, toWebm } from '../lib/transcode.js';
 import Icon from '../components/Icon.jsx';
-import useIslRecogniser, { analyseVideo } from '../hooks/useIslRecogniser.js';
+import useIslRecogniser, { analyseVideo, liveStats } from '../hooks/useIslRecogniser.js';
 import { analyseAlphabet, LETTERS, useAlphabetRecogniser } from '../hooks/useAlphabet.js';
 import { MODE_LABEL, spokenLine } from '../data/signs.js';
 
@@ -95,7 +95,7 @@ export default function Translate({ app }) {
     const ov = analysis.overall;
     if (top) {
       const alts = ov.filter((o) => o.label !== top.label).slice(0, 3);
-      return { ...base, status: 'locked', label: top.label, conf: top.conf, held: settings.holdSec, alts, note: `Found ${analysis.segments.length} sign${analysis.segments.length === 1 ? '' : 's'} in the video` };
+      return { ...base, status: 'locked', label: top.label, conf: top.conf, held: settings.holdSec, alts, note: top.weak ? 'Best match for this video (not fully sure)' : `Found ${analysis.segments.length} sign${analysis.segments.length === 1 ? '' : 's'} in the video` };
     }
     if (ov[0]) return { ...base, status: 'unsure', label: ov[0].label, conf: ov[0].p, alts: ov.slice(1, 4), note: `No confident sign. Best guess: “${ov[0].label}”` };
     return { ...base, note: 'No signing found in this video.' };
@@ -196,6 +196,8 @@ function Viewer({ source, camLive, setCamLive, camRef, canvasRef, fileRef, setFi
   const [fileUrl, setFileUrl] = useState('');
   const [over, setOver] = useState(false);
   const [fps, setFps] = useState(0);
+  const [procFps, setProcFps] = useState(0);
+  useEffect(() => { const id = setInterval(() => setProcFps(liveStats.fps), 1000); return () => clearInterval(id); }, []);
   const [converting, setConverting] = useState('');
 
   const stop = useCallback(() => {
@@ -208,7 +210,7 @@ function Viewer({ source, camLive, setCamLive, camRef, canvasRef, fileRef, setFi
   const start = async () => {
     setError('');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false });
       streamRef.current = stream;
       camRef.current.srcObject = stream;
       await camRef.current.play();
@@ -225,20 +227,23 @@ function Viewer({ source, camLive, setCamLive, camRef, canvasRef, fileRef, setFi
   useEffect(() => () => streamRef.current?.getTracks().forEach((t) => t.stop()), []);
   useEffect(() => () => fileUrl && URL.revokeObjectURL(fileUrl), [fileUrl]);
 
-  // fps meter + preview figure
+  // fps meter: real camera frames delivered per second (not the screen refresh rate)
   useEffect(() => {
-    let raf, last = performance.now(), acc = 0, n = 0;
-    const loop = (now) => {
-      acc += (now - last) / 1000; n++; last = now;
-      if (acc >= 0.5) { setFps(Math.round(n / acc)); acc = 0; n = 0; }
-      raf = requestAnimationFrame(loop);
+    const v = camRef.current;
+    let id = 0, last = performance.now(), n = 0, stopped = false;
+    const tick = (now) => {
+      if (stopped) return;
+      n++;
+      if (now - last >= 1000) { setFps(Math.round((n * 1000) / (now - last))); n = 0; last = now; }
+      id = v.requestVideoFrameCallback(tick);
     };
-    raf = requestAnimationFrame(loop);
+    if (camLive && v?.requestVideoFrameCallback) id = v.requestVideoFrameCallback(tick);
     return () => {
-      cancelAnimationFrame(raf);
+      stopped = true; setFps(0);
+      if (id && v?.cancelVideoFrameCallback) v.cancelVideoFrameCallback(id);
       const c = canvasRef.current; c?.getContext('2d').clearRect(0, 0, c.width, c.height);
     };
-  }, []);
+  }, [camLive]);
 
   const loadFile = (file) => {
     if (!file) return;
@@ -308,7 +313,8 @@ function Viewer({ source, camLive, setCamLive, camRef, canvasRef, fileRef, setFi
           <>
             <div className="hud hud--tl">
               <span className="chip chip--live"><i />Live</span>
-              <span className="chip"><b>{fps}</b> fps</span>
+              <span className="chip" title="Camera frames per second"><b>{fps}</b> fps</span>
+              {procFps > 0 && <span className="chip" title="Frames the hand and body models are reading each second"><b>{procFps}</b> read/s</span>}
             </div>
             <div className="hud hud--tr">
               <button type="button" className="tool" aria-pressed={points} aria-label="Show tracking points" onClick={() => setPoints((p) => !p)}><Icon name="points" /></button>
